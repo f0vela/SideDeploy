@@ -1,11 +1,12 @@
 package main
 
 import (
+	tea "charm.land/bubbletea/v2"
 	"fmt"
 	"path/filepath"
 	"strings"
 
-	"github.com/charmbracelet/lipgloss"
+	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
 
 	"sidedeploy/internal/textdiff"
@@ -58,16 +59,18 @@ func (m *model) diffModalSize() (w, h int) {
 
 // layout sizes the widgets for the window.
 func (m *model) layout() {
-	m.diff.Width = m.diffW()
-	m.diff.Height = max(1, m.bodyH()-1)
-	m.diffModal.Width, m.diffModal.Height = m.diffModalSize()
+	m.diff.SetWidth(m.diffW())
+	m.diff.SetHeight(max(1, m.bodyH()-1))
+	w0, h0 := m.diffModalSize()
+	m.diffModal.SetWidth(w0)
+	m.diffModal.SetHeight(h0)
 	// A pane that is gone cannot keep the focus.
 	if m.repo != nil && (m.focus == paneDiff && !m.diffVisible() || m.focus == paneSide && !m.sideVisible()) {
 		m.setFocus(paneFiles)
 	}
 	m.msg.SetWidth(max(10, m.w-m.sideW()-4))
 	m.msg.SetHeight(commitRows)
-	m.bar.Width = 40
+	m.bar.SetWidth(40)
 	m.renderDiff()
 }
 
@@ -92,7 +95,14 @@ func (m *model) rule(w int) string {
 	return m.st.app.Foreground(c(m.st.t.Border)).Render(strings.Repeat("─", w))
 }
 
-func (m *model) View() string {
+func (m *model) View() tea.View {
+	v := tea.NewView(m.viewString())
+	v.AltScreen = true
+	v.MouseMode = tea.MouseModeCellMotion
+	return v
+}
+
+func (m *model) viewString() string {
 	if m.w < 40 || m.h < 12 {
 		return m.st.app.Width(m.w).Height(m.h).Render("Ventana muy pequeña")
 	}
@@ -340,8 +350,8 @@ func (m *model) diffPaneView(w, h int) string {
 
 // renderDiff paints the diff for the pane and for the dialog, at their widths.
 func (m *model) renderDiff() {
-	m.diff.SetContent(m.diffContent(m.diff.Width))
-	m.diffModal.SetContent(m.diffContent(m.diffModal.Width))
+	m.diff.SetContent(m.diffContent(m.diff.Width()))
+	m.diffModal.SetContent(m.diffContent(m.diffModal.Width()))
 }
 
 // diffContent paints the diff lines for a width and the current theme.

@@ -4,13 +4,13 @@ import (
 	"context"
 	"strings"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
 	"sidedeploy/internal/gitrepo"
 )
 
 // onKey routes a key to the open dialog, or to the pane that has focus.
-func (m *model) onKey(k tea.KeyMsg) tea.Cmd {
+func (m *model) onKey(k tea.KeyPressMsg) tea.Cmd {
 	if m.mode != mNone {
 		return m.onModalKey(k)
 	}
@@ -194,7 +194,7 @@ func (m *model) sideKey(key string) tea.Cmd {
 		m.sideCur = 0
 	case "end", "G":
 		m.sideCur = max(0, n-1)
-	case "enter", " ", "right", "l":
+	case "enter", "space", "right", "l":
 		if m.sideCur < n {
 			return m.openRepoPath(m.store.Projects[m.sideCur].Path)
 		}
@@ -230,7 +230,7 @@ func (m *model) filesKey(key string) tea.Cmd {
 	case "home":
 		m.sel = m.firstFile()
 		return m.selectRow()
-	case " ", "s", "x":
+	case "space", "s", "x":
 		return m.toggleStage()
 	case "a":
 		return m.gitCmd(func(r *gitrepo.Repo, ctx context.Context) error { return r.StageAll(ctx) })
@@ -251,7 +251,7 @@ func (m *model) toggleStage() tea.Cmd {
 	return m.gitCmd(func(repo *gitrepo.Repo, ctx context.Context) error { return repo.Stage(ctx, r.File.Path) })
 }
 
-func (m *model) diffKey(k tea.KeyMsg) tea.Cmd {
+func (m *model) diffKey(k tea.KeyPressMsg) tea.Cmd {
 	switch k.String() {
 	case "left", "h", "esc":
 		return m.setFocus(paneFiles)
@@ -267,7 +267,7 @@ func (m *model) diffKey(k tea.KeyMsg) tea.Cmd {
 	case "G", "end":
 		m.diff.GotoBottom()
 		return nil
-	case " ":
+	case "space":
 		m.diff.PageDown()
 		return nil
 	}

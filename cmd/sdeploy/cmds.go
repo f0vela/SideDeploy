@@ -6,7 +6,7 @@ import (
 	"strings"
 	"time"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
 	"sidedeploy/internal/aicommits"
 	"sidedeploy/internal/deploy"
@@ -164,3 +164,10 @@ func clearFlash(seq int) tea.Cmd {
 	return tea.Tick(2500*time.Millisecond, func(time.Time) tea.Msg { return flashClearMsg{seq} })
 }
 func waitFor(ch chan tea.Msg) tea.Cmd { return func() tea.Msg { return <-ch } }
+
+// autoRefreshMsg fires every few seconds to pick up changes made outside.
+type autoRefreshMsg struct{}
+
+func autoRefreshTick() tea.Cmd {
+	return tea.Tick(3*time.Second, func(time.Time) tea.Msg { return autoRefreshMsg{} })
+}

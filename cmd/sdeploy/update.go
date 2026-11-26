@@ -3,11 +3,12 @@ package main
 import (
 	"context"
 	"fmt"
+	"reflect"
 	"strings"
 	"time"
 
-	"github.com/charmbracelet/bubbles/spinner"
-	tea "github.com/charmbracelet/bubbletea"
+	"charm.land/bubbles/v2/spinner"
+	tea "charm.land/bubbletea/v2"
 
 	"sidedeploy/internal/gitrepo"
 )
@@ -22,6 +23,13 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case spinner.TickMsg:
 		var cmd tea.Cmd
 		m.spin, cmd = m.spin.Update(msg)
+		return m, cmd
+
+	case autoRefreshMsg:
+		cmd := autoRefreshTick()
+		if m.repo != nil && !m.loadingStatus && !m.opening && !m.busy && !m.pushBusy && !m.dBusy {
+			cmd = tea.Batch(cmd, m.refresh())
+		}
 		return m, cmd
 
 	case flashClearMsg:
@@ -41,7 +49,11 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		var cmd tea.Cmd
 		if msg.err != nil {
 			m.err = msg.err.Error()
+		} else if m.statusLoaded && reflect.DeepEqual(m.status, msg.st) {
+			// Same file list: only the open diff may have changed on disk.
+			cmd = m.reloadDiff()
 		} else {
+			m.statusLoaded = true
 			cmd = m.applyStatus(msg.st)
 		}
 		if m.refreshQueued {
@@ -55,13 +67,16 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return m, nil
 		}
 		m.diffLoading = false
+		sameDiff := msg.title == m.diffTitle && msg.staged == m.diffStaged && msg.err == nil
 		m.diffTitle, m.diffStaged = msg.title, msg.staged
 		m.diffLines, m.diffNote = msg.lines, msg.note
 		if msg.err != nil {
 			m.diffLines, m.diffNote = nil, msg.err.Error()
 		}
-		m.diff.GotoTop()
-		m.diffModal.GotoTop()
+		if !sameDiff {
+			m.diff.GotoTop()
+			m.diffModal.GotoTop()
+		}
 		m.renderDiff()
 		return m, nil
 
@@ -133,10 +148,12 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.onDeployDone()
 		return m, nil
 
-	case tea.KeyMsg:
+	case tea.KeyPressMsg:
 		return m, m.onKey(msg)
 
-	case tea.MouseMsg:
+	case tea.MouseClickMsg:
+		return m, m.onMouse(msg)
+	case tea.MouseWheelMsg:
 		return m, m.onMouse(msg)
 	}
 
@@ -189,7 +206,7 @@ func (m *model) onOpened(msg openedMsg) tea.Cmd {
 	m.diffLines, m.diffTitle, m.diffNote = nil, "", ""
 	m.diffSeq++
 	m.diffLoading = false
-	m.loadingStatus, m.refreshQueued = false, false
+	m.loadingStatus, m.refreshQueued, m.statusLoaded = false, false, false
 	m.renderDiff()
 	if msg.cfgErr != nil {
 		m.err = "Config: " + msg.cfgErr.Error()
@@ -275,6 +292,16 @@ func (m *model) selectRow() tea.Cmd {
 	m.selKey, m.selPath = r.Key(), r.File.Path
 	m.diffLoading = true
 	return diffCmd(m.repo, r, m.diffSeq)
+}
+
+// reloadDiff re-reads the diff of the selected file without the loading
+// state, so the view does not flicker or jump.
+func (m *model) reloadDiff() tea.Cmd {
+	if m.sel < 0 || m.sel >= len(m.rows) || m.rows[m.sel].Header {
+		return nil
+	}
+	m.diffSeq++
+	return diffCmd(m.repo, m.rows[m.sel], m.diffSeq)
 }
 
 // moveSel moves the cursor over the file rows, skipping headers.

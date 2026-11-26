@@ -1,10 +1,12 @@
 package main
 
 import (
+	"image/color"
+
 	"sort"
 	"strings"
 
-	"github.com/charmbracelet/lipgloss"
+	"charm.land/lipgloss/v2"
 )
 
 // Theme is a palette. Every color of the app comes from one of these, so a
@@ -138,7 +140,7 @@ type styles struct {
 	add, del, hunk, gutter   lipgloss.Style
 }
 
-func c(s string) lipgloss.Color { return lipgloss.Color(s) }
+func c(s string) color.Color { return lipgloss.Color(s) }
 
 func newStyles(t Theme) styles {
 	s := styles{t: t}

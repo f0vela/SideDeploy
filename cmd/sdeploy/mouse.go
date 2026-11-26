@@ -1,12 +1,13 @@
 package main
 
 import (
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 )
 
 // onMouse focuses the pane under a click, picks a file or project, and
 // scrolls the diff with the wheel.
-func (m *model) onMouse(e tea.MouseMsg) tea.Cmd {
+func (m *model) onMouse(msg tea.MouseMsg) tea.Cmd {
+	e := msg.Mouse()
 	if m.mode != mNone || m.w < 40 {
 		return nil
 	}
@@ -15,9 +16,9 @@ func (m *model) onMouse(e tea.MouseMsg) tea.Cmd {
 	x := e.X - sideW // inside the right-hand area
 
 	switch e.Button {
-	case tea.MouseButtonWheelUp, tea.MouseButtonWheelDown:
+	case tea.MouseWheelUp, tea.MouseWheelDown:
 		d := 1
-		if e.Button == tea.MouseButtonWheelUp {
+		if e.Button == tea.MouseWheelUp {
 			d = -1
 		}
 		switch {
@@ -29,8 +30,8 @@ func (m *model) onMouse(e tea.MouseMsg) tea.Cmd {
 			return m.moveSel(d)
 		}
 		return nil
-	case tea.MouseButtonLeft:
-		if e.Action != tea.MouseActionPress {
+	case tea.MouseLeft:
+		if _, ok := msg.(tea.MouseClickMsg); !ok {
 			return nil
 		}
 	default:

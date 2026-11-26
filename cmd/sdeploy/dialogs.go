@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/charmbracelet/lipgloss"
+	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
 
 	"sidedeploy/internal/plan"
@@ -181,7 +181,7 @@ func (m *model) diffDialog() string {
 func (m *model) addDialog() string {
 	o := m.ovStyles()
 	w := m.dialogWidth(64)
-	m.addInput.Width = w - 10
+	m.addInput.SetWidth(w - 10)
 	return m.frame(w, []string{
 		o.title.Render("Añadir proyecto"),
 		o.muted.Render("Ruta de la carpeta del repositorio Git."),
@@ -239,7 +239,7 @@ func (m *model) helpDialog() string {
 		row("g  ctrl+g", "generar el mensaje con la IA · esc cancela"),
 		row("i", "alternar IA: claude / copilot"),
 		row("p  ctrl+p", "push (o publicar la rama)"),
-		row("r", "actualizar"),
+		row("r", "actualizar ahora (también se actualiza solo cada 3 s)"),
 		"",
 		sec("Despliegue y proyectos"),
 		row("u", "subir los cambios al destino"),
@@ -307,7 +307,7 @@ func (m *model) settingsDialog() string {
 	lines := []string{o.title.Render("Ajustes"), "", o.accent.Render("Apariencia"), themeRow, "",
 		o.accent.Render("Herramientas de IA"), o.muted.Render("Generan el mensaje del commit. Vacío: se busca en el PATH.")}
 	for i, tool := range []string{"claude", "copilot"} {
-		m.sInputs[i].Width = w - 22
+		m.sInputs[i].SetWidth(w - 22)
 		lines = append(lines, label(i+1, strings.ToUpper(tool[:1])+tool[1:])+o.input.Render(" ")+m.sInputs[i].View()+o.input.Render(" "))
 		if bin, err := m.resolved(tool, m.sInputs[i].Value()); err != nil {
 			lines = append(lines, o.muted.Render("          ✗ "+firstLine(err.Error())))
@@ -388,7 +388,7 @@ func (m *model) formDialog() string {
 			}
 		} else {
 			i := formInput(row)
-			m.form[i].Width = w - labelW - 10
+			m.form[i].SetWidth(w - labelW - 10)
 			l += o.input.Render(" ") + m.form[i].View() + o.input.Render(" ")
 		}
 		lines = append(lines, l)
@@ -481,7 +481,7 @@ func (m *model) deployDialog() string {
 		if m.dTotal > 0 {
 			value = float64(m.dDone) / float64(m.dTotal)
 		}
-		m.bar.Width = max(10, inner-2)
+		m.bar.SetWidth(max(10, inner-2))
 		lines = append(lines, "", o.muted.Render(label)+o.text.Render("  ")+m.spin.View())
 		if m.dFailed > 0 {
 			lines[len(lines)-1] += o.bad.Render(fmt.Sprintf("   %d con error", m.dFailed))

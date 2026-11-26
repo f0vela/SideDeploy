@@ -3,7 +3,7 @@ package main
 import (
 	"context"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
 	"sidedeploy/internal/deploy"
 	"sidedeploy/internal/plan"
@@ -36,7 +36,7 @@ func (m *model) openDeploy() {
 	}
 	m.mode = mDeploy
 	m.dTarget = tg.Name
-	m.dAuto = m.cfg != nil && m.cfg.AutoDelete
+	m.dAuto = false // borrar en el servidor solo si el usuario lo activa
 	m.dUnknown, m.dErr = nil, ""
 	m.dLog, m.dFinished = nil, ""
 	m.dDone, m.dTotal, m.dFailed = 0, 0, 0

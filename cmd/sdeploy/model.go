@@ -1,6 +1,7 @@
 package main
 
 import (
+	"charm.land/lipgloss/v2"
 	"context"
 	"fmt"
 	"os"
@@ -8,12 +9,12 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/charmbracelet/bubbles/progress"
-	"github.com/charmbracelet/bubbles/spinner"
-	"github.com/charmbracelet/bubbles/textarea"
-	"github.com/charmbracelet/bubbles/textinput"
-	"github.com/charmbracelet/bubbles/viewport"
-	tea "github.com/charmbracelet/bubbletea"
+	"charm.land/bubbles/v2/progress"
+	"charm.land/bubbles/v2/spinner"
+	"charm.land/bubbles/v2/textarea"
+	"charm.land/bubbles/v2/textinput"
+	"charm.land/bubbles/v2/viewport"
+	tea "charm.land/bubbletea/v2"
 
 	"sidedeploy/internal/aicommits"
 	"sidedeploy/internal/deploy"
@@ -76,6 +77,7 @@ type model struct {
 	gitMu *sync.Mutex
 
 	loadingStatus bool
+	statusLoaded  bool
 	refreshQueued bool
 	opening       bool
 	pendingOpen   string
@@ -170,9 +172,9 @@ func newModel(dataDir string, p prefs, startPath string) *model {
 	m.spin.Spinner = spinner.MiniDot
 	m.addInput = textinput.New()
 	m.addInput.Placeholder = "/ruta/al/repositorio"
-	m.diff = viewport.New(10, 10)
-	m.diffModal = viewport.New(10, 10)
-	m.bar = progress.New(progress.WithoutPercentage(), progress.WithSolidFill("#7aa2f7"))
+	m.diff = viewport.New(viewport.WithWidth(10), viewport.WithHeight(10))
+	m.diffModal = viewport.New(viewport.WithWidth(10), viewport.WithHeight(10))
+	m.bar = progress.New(progress.WithoutPercentage(), progress.WithColors(lipgloss.Color("#7aa2f7")))
 	for i := range m.sInputs {
 		m.sInputs[i] = textinput.New()
 		m.sInputs[i].Placeholder = "vacío = PATH"
@@ -191,7 +193,7 @@ func newModel(dataDir string, p prefs, startPath string) *model {
 }
 
 func (m *model) Init() tea.Cmd {
-	cmds := []tea.Cmd{m.spin.Tick}
+	cmds := []tea.Cmd{m.spin.Tick, autoRefreshTick()}
 	if m.pendingOpen != "" {
 		cmds = append(cmds, openCmd(m.pendingOpen))
 	}
@@ -209,24 +211,30 @@ func (m *model) applyTheme(key string) {
 // restyle pushes the theme into the widgets that keep styles of their own.
 func (m *model) restyle() {
 	t := m.st.t
-	m.bar.FullColor = t.Accent
-	m.bar.EmptyColor = t.Border
+	m.bar.FullColor = c(t.Accent)
+	m.bar.EmptyColor = c(t.Border)
 	m.spin.Style = m.st.accent
 	ta := &m.msg
-	for _, s := range []*textarea.Style{&ta.FocusedStyle, &ta.BlurredStyle} {
+	tst := ta.Styles()
+	for _, s := range []*textarea.StyleState{&tst.Focused, &tst.Blurred} {
 		s.Base = m.st.input
 		s.Text = m.st.input
 		s.CursorLine = m.st.input
 		s.Placeholder = m.st.input.Foreground(c(t.Muted))
 		s.Prompt = m.st.input
 	}
-	ta.Cursor.Style = m.st.input.Foreground(c(t.Accent)).Reverse(true)
+	tst.Cursor.Color = c(t.Accent)
+	ta.SetStyles(tst)
 	ta.Prompt = " "
 	styleInput := func(in *textinput.Model) {
-		in.TextStyle = m.st.input
-		in.PromptStyle = m.st.input.Foreground(c(t.Accent))
-		in.PlaceholderStyle = m.st.input.Foreground(c(t.Muted))
-		in.Cursor.Style = m.st.input.Foreground(c(t.Accent)).Reverse(true)
+		st := in.Styles()
+		for _, s := range []*textinput.StyleState{&st.Focused, &st.Blurred} {
+			s.Text = m.st.input
+			s.Prompt = m.st.input.Foreground(c(t.Accent))
+			s.Placeholder = m.st.input.Foreground(c(t.Muted))
+		}
+		st.Cursor.Color = c(t.Accent)
+		in.SetStyles(st)
 	}
 	styleInput(&m.addInput)
 	for i := range m.sInputs {

@@ -1,14 +1,14 @@
 package main
 
 import (
-	"github.com/charmbracelet/bubbles/textinput"
-	tea "github.com/charmbracelet/bubbletea"
+	"charm.land/bubbles/v2/textinput"
+	tea "charm.land/bubbletea/v2"
 
 	"sidedeploy/internal/aicommits"
 	"sidedeploy/internal/projects"
 )
 
-func (m *model) onModalKey(k tea.KeyMsg) tea.Cmd {
+func (m *model) onModalKey(k tea.KeyPressMsg) tea.Cmd {
 	key := k.String()
 	if key == "ctrl+c" {
 		return tea.Quit
@@ -39,7 +39,7 @@ func (m *model) onModalKey(k tea.KeyMsg) tea.Cmd {
 		}
 	case mError:
 		switch key {
-		case "enter", "esc", "q", " ":
+		case "enter", "esc", "q", "space":
 			m.mode = mNone
 		}
 	case mHelp:
@@ -72,7 +72,7 @@ func (m *model) projectsKey(key string) tea.Cmd {
 		m.pCur = 0
 	case "end":
 		m.pCur = max(0, n-1)
-	case "enter", " ", "l", "right":
+	case "enter", "space", "l", "right":
 		if m.pCur < n {
 			m.mode = mNone
 			m.sideCur = m.pCur
@@ -99,7 +99,9 @@ func (m *model) openDiffModal() {
 	if m.repo == nil || m.sel < 0 || m.sel >= len(m.rows) || m.rows[m.sel].Header {
 		return
 	}
-	m.diffModal.Width, m.diffModal.Height = m.diffModalSize()
+	w0, h0 := m.diffModalSize()
+	m.diffModal.SetWidth(w0)
+	m.diffModal.SetHeight(h0)
 	m.renderDiff()
 	m.diffModal.GotoTop()
 	m.mode = mDiff
@@ -121,7 +123,7 @@ func (m *model) diffModalKey(key string) tea.Cmd {
 		m.diffModal.ScrollDown(1)
 	case "pgup", "b":
 		m.diffModal.PageUp()
-	case "pgdown", " ", "f":
+	case "pgdown", "space", "f":
 		m.diffModal.PageDown()
 	case "home":
 		m.diffModal.GotoTop()
@@ -133,7 +135,7 @@ func (m *model) diffModalKey(key string) tea.Cmd {
 
 // --- add project ---
 
-func (m *model) addKey(k tea.KeyMsg) tea.Cmd {
+func (m *model) addKey(k tea.KeyPressMsg) tea.Cmd {
 	switch k.String() {
 	case "esc":
 		m.mode = mNone
@@ -201,7 +203,7 @@ func (m *model) targetsKey(key string) tea.Cmd {
 		if m.tCur < len(p.Targets)-1 {
 			m.tCur++
 		}
-	case " ", "enter":
+	case "space", "enter":
 		if m.tCur < len(p.Targets) {
 			p.ActiveTarget = p.Targets[m.tCur].Name
 			m.saveStore()
@@ -301,7 +303,7 @@ func (m *model) saveForm() {
 	m.mode = mTargets
 }
 
-func (m *model) formKey(k tea.KeyMsg) tea.Cmd {
+func (m *model) formKey(k tea.KeyPressMsg) tea.Cmd {
 	switch k.String() {
 	case "esc":
 		m.mode, m.formErr = mTargets, ""
@@ -322,7 +324,7 @@ func (m *model) formKey(k tea.KeyMsg) tea.Cmd {
 	}
 	if m.formFocus == 1 {
 		switch k.String() {
-		case "left", "right", " ", "h", "l":
+		case "left", "right", "space", "h", "l":
 			if m.formType == "sftp" {
 				m.formType = "ftp"
 			} else {
@@ -442,7 +444,7 @@ func (m *model) saveSettings() {
 	m.sErr, m.sMsg = false, "Guardado."
 }
 
-func (m *model) settingsKey(k tea.KeyMsg) tea.Cmd {
+func (m *model) settingsKey(k tea.KeyPressMsg) tea.Cmd {
 	key := k.String()
 	switch key {
 	case "esc":
@@ -515,7 +517,7 @@ func (m *model) themesKey(key string) tea.Cmd {
 		move(-m.thCur)
 	case "end":
 		move(len(keys) - 1 - m.thCur)
-	case "enter", " ":
+	case "enter", "space":
 		m.setTheme(keys[m.thCur], true)
 		m.mode = mNone
 		return m.flashMsg("Tema: " + themes[keys[m.thCur]].Name)

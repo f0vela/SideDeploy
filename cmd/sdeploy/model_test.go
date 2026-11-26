@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/ansi"
 
 	"sidedeploy/internal/deploy"
@@ -44,20 +44,21 @@ func runDepth(t *testing.T, m *model, cmd tea.Cmd, depth int) {
 	runDepth(t, m, next, depth+1)
 }
 
-func key(s string) tea.KeyMsg {
+func key(s string) tea.KeyPressMsg {
 	switch s {
 	case "enter":
-		return tea.KeyMsg{Type: tea.KeyEnter}
+		return tea.KeyPressMsg{Code: tea.KeyEnter}
 	case "esc":
-		return tea.KeyMsg{Type: tea.KeyEsc}
+		return tea.KeyPressMsg{Code: tea.KeyEscape}
 	case "tab":
-		return tea.KeyMsg{Type: tea.KeyTab}
+		return tea.KeyPressMsg{Code: tea.KeyTab}
 	case "down":
-		return tea.KeyMsg{Type: tea.KeyDown}
+		return tea.KeyPressMsg{Code: tea.KeyDown}
 	case "ctrl+s":
-		return tea.KeyMsg{Type: tea.KeyCtrlS}
+		return tea.KeyPressMsg{Code: 's', Mod: tea.ModCtrl}
 	}
-	return tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune(s)}
+	r := []rune(s)
+	return tea.KeyPressMsg{Code: r[0], Text: s}
 }
 
 func press(t *testing.T, m *model, keys ...string) {
@@ -101,13 +102,13 @@ func newTestModel(t *testing.T) (*model, string) {
 
 func TestOpensAndShowsChanges(t *testing.T) {
 	m, _ := newTestModel(t)
-	view := ansi.Strip(m.View())
+	view := ansi.Strip(m.viewString())
 	for _, want := range []string{"Archivos", "a.php", "b.php", "@@ -1,2 +1,3 @@", "Commit", "PROYECTOS"} {
 		if !strings.Contains(view, want) {
 			t.Errorf("view lacks %q:\n%s", want, view)
 		}
 	}
-	if lines := strings.Count(m.View(), "\n") + 1; lines != 36 {
+	if lines := strings.Count(m.viewString(), "\n") + 1; lines != 36 {
 		t.Errorf("view has %d lines, want 36", lines)
 	}
 }
@@ -159,7 +160,7 @@ func TestEveryThemeRendersFullHeight(t *testing.T) {
 	m, _ := newTestModel(t)
 	for _, k := range themeKeys() {
 		m.setTheme(k, false)
-		if n := strings.Count(m.View(), "\n") + 1; n != 36 {
+		if n := strings.Count(m.viewString(), "\n") + 1; n != 36 {
 			t.Errorf("theme %s: %d lines", k, n)
 		}
 	}
@@ -190,7 +191,7 @@ func TestTargetsAndDeployDialogs(t *testing.T) {
 	if m.mode != mDeploy || len(m.dPlan.Jobs) != 2 {
 		t.Fatalf("deploy: mode=%v jobs=%d plan=%+v", m.mode, len(m.dPlan.Jobs), m.dPlan)
 	}
-	view := ansi.Strip(m.View())
+	view := ansi.Strip(m.viewString())
 	for _, want := range []string{"Subir cambios", "a.php", "b.php", "2 para subir"} {
 		if !strings.Contains(view, want) {
 			t.Errorf("deploy dialog lacks %q:\n%s", want, view)
@@ -242,7 +243,7 @@ func TestManualCommitMessage(t *testing.T) {
 
 	// A click on the box focuses it; letters that are shortcuts elsewhere
 	// are just text there.
-	_, cmd := m.Update(tea.MouseMsg{X: 60, Y: m.bodyH() + 4, Button: tea.MouseButtonLeft, Action: tea.MouseActionPress})
+	_, cmd := m.Update(tea.MouseClickMsg{X: 60, Y: m.bodyH() + 4, Button: tea.MouseLeft})
 	run(t, m, cmd)
 	if m.focus != paneCommit {
 		t.Fatalf("click should focus the commit box, focus = %v", m.focus)
@@ -251,13 +252,13 @@ func TestManualCommitMessage(t *testing.T) {
 	if m.mode != mNone || m.msg.Value() != "quitar" {
 		t.Fatalf("typed %q, mode %v", m.msg.Value(), m.mode)
 	}
-	_, cmd = m.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	_, cmd = m.Update(tea.KeyPressMsg{Code: tea.KeyEnter})
 	run(t, m, cmd)
 	press(t, m, "d", "e", "t", "a", "l", "l", "e")
 	if got := m.msg.Value(); got != "quitar\ndetalle" {
 		t.Fatalf("multiline message = %q", got)
 	}
-	if view := ansi.Strip(m.View()); !strings.Contains(view, "6/72") {
+	if view := ansi.Strip(m.viewString()); !strings.Contains(view, "6/72") {
 		t.Errorf("view should count the subject:\n%s", view)
 	}
 
@@ -291,14 +292,14 @@ func resize(m *model, w, h int) { m.Update(tea.WindowSizeMsg{Width: w, Height: h
 func TestNarrowWindowHidesSidebarAndOpensProjectsDialog(t *testing.T) {
 	m, _ := newTestModel(t)
 	resize(m, 90, 30)
-	view := ansi.Strip(m.View())
+	view := ansi.Strip(m.viewString())
 	if strings.Contains(view, "PROYECTOS") || !strings.Contains(view, "@@ -1,2 +1,3 @@") {
 		t.Fatalf("at 90 columns the sidebar hides and the diff stays:\n%s", view)
 	}
 	if !strings.Contains(view, "P Proyectos") {
 		t.Errorf("the header should offer P:\n%s", view)
 	}
-	for _, line := range strings.Split(m.View(), "\n") {
+	for _, line := range strings.Split(m.viewString(), "\n") {
 		if w := ansi.StringWidth(line); w != 90 {
 			t.Fatalf("line width %d != 90: %q", w, ansi.Strip(line))
 		}
@@ -307,7 +308,7 @@ func TestNarrowWindowHidesSidebarAndOpensProjectsDialog(t *testing.T) {
 	if m.mode != mProjects {
 		t.Fatalf("P should open the projects dialog, mode = %v", m.mode)
 	}
-	if v := ansi.Strip(m.View()); !strings.Contains(v, "Proyectos") || !strings.Contains(v, "enter abrir") {
+	if v := ansi.Strip(m.viewString()); !strings.Contains(v, "Proyectos") || !strings.Contains(v, "enter abrir") {
 		t.Fatalf("projects dialog:\n%s", v)
 	}
 	press(t, m, "esc")
@@ -319,11 +320,11 @@ func TestNarrowWindowHidesSidebarAndOpensProjectsDialog(t *testing.T) {
 func TestVeryNarrowWindowShowsOnlyFilesAndOpensDiffDialog(t *testing.T) {
 	m, _ := newTestModel(t)
 	resize(m, 60, 28)
-	view := ansi.Strip(m.View())
+	view := ansi.Strip(m.viewString())
 	if strings.Contains(view, "@@") || !strings.Contains(view, "a.php") || !strings.Contains(view, "ver diff") {
 		t.Fatalf("at 60 columns only the file list shows:\n%s", view)
 	}
-	for _, line := range strings.Split(m.View(), "\n") {
+	for _, line := range strings.Split(m.viewString(), "\n") {
 		if w := ansi.StringWidth(line); w != 60 {
 			t.Fatalf("line width %d != 60: %q", w, ansi.Strip(line))
 		}
@@ -339,12 +340,12 @@ func TestVeryNarrowWindowShowsOnlyFilesAndOpensDiffDialog(t *testing.T) {
 	if m.mode != mDiff {
 		t.Fatalf("enter should open the diff dialog, mode = %v", m.mode)
 	}
-	if v := ansi.Strip(m.View()); !strings.Contains(v, "@@ -1,2 +1,3 @@") || !strings.Contains(v, "1/2") {
+	if v := ansi.Strip(m.viewString()); !strings.Contains(v, "@@ -1,2 +1,3 @@") || !strings.Contains(v, "1/2") {
 		t.Fatalf("diff dialog:\n%s", v)
 	}
 	// Right moves to the next file and loads its diff.
 	press(t, m, "right")
-	if v := ansi.Strip(m.View()); !strings.Contains(v, "b.php") || !strings.Contains(v, "2/2") {
+	if v := ansi.Strip(m.viewString()); !strings.Contains(v, "b.php") || !strings.Contains(v, "2/2") {
 		t.Fatalf("next file:\n%s", v)
 	}
 	press(t, m, "esc")
@@ -356,7 +357,7 @@ func TestVeryNarrowWindowShowsOnlyFilesAndOpensDiffDialog(t *testing.T) {
 
 	// Growing the window brings the diff back, and the focus stays valid.
 	resize(m, 120, 36)
-	if !strings.Contains(ansi.Strip(m.View()), "@@") {
+	if !strings.Contains(ansi.Strip(m.viewString()), "@@") {
 		t.Fatal("the diff pane should come back")
 	}
 }

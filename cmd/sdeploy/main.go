@@ -8,7 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 )
 
 // version follows mygo.json; release builds may set it with -ldflags.
@@ -99,7 +99,7 @@ func main() {
 		start = expandPath(rest[0])
 	}
 	m := newModel(dir, p, start)
-	if _, err := tea.NewProgram(m, tea.WithAltScreen(), tea.WithMouseCellMotion()).Run(); err != nil {
+	if _, err := tea.NewProgram(m).Run(); err != nil {
 		fail(err.Error())
 	}
 }
